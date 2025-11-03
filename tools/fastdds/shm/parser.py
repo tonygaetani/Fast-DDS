@@ -64,12 +64,13 @@ class Parser:
 
         parser.add_argument('command', nargs='?', help='shm-command to run')
         parser.add_argument('-f', '--force', action='store_true', help='Force the clean of data sharing segments')
+        parser.add_argument('-n', '--dry-run', action='store_true', help='Print what would be cleaned without cleaning it')
 
         args = parser.parse_args(argv)
 
         if args.command is not None:
             if args.command == 'clean':
-                Clean().run(args.force)
+                Clean().run(args.force, args.dry_run)
             else:
                 print('shm-command ' + args.shm_command + ' is not valid')
         else:

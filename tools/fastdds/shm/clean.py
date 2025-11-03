@@ -36,15 +36,15 @@ elif os.name == 'nt':
 class Clean:
     """This command searches and deletes zombie SHM ports / segments."""
 
-    def run(self, force: bool):
+    def run(self, force: bool, dry_run: bool):
         """Execute the clean."""
         self.__ports_in_use = 0
         self.__segments_in_use = 0
 
-        zombie_segments = self.__clean_zombie_segments()
-        zombie_ports = self.__clean_zombie_ports()
+        zombie_segments = self.__clean_zombie_segments(dry_run=dry_run)
+        zombie_ports = self.__clean_zombie_ports(dry_run=dry_run)
         if force:
-            zombie_datasharing_segments = self.__clean_zombie_datasharing_segments()
+            zombie_datasharing_segments = self.__clean_zombie_datasharing_segments(dry_run=dry_run)
             print(f'Datasharing segments: {zombie_datasharing_segments}')
 
         print('shm.clean:')
@@ -56,6 +56,8 @@ class Clean:
         print(int(len(zombie_segments) / 2), 'zombie segments cleaned')
         if force:
             print(int(len(zombie_datasharing_segments)), 'datasharing segments cleaned')
+        if dry_run:
+            print('Dry run mode, nothing is being cleaned')
 
     def __shm_dir(self):
         """
@@ -88,7 +90,7 @@ class Clean:
         except FileNotFoundError:
             return []
 
-    def __clean_zombie_segments(self):
+    def __clean_zombie_segments(self, dry_run):
         """
         Find & delete zombie segments in the default SHM dir.
 
@@ -111,8 +113,8 @@ class Clean:
                 # Not locked so delete lock file & segment file
                 segment_file = f
                 lock_file = f[:-3]
-                self.__remove_file(segment_file)
-                self.__remove_file(lock_file)
+                self.__remove_file(segment_file, dry_run)
+                self.__remove_file(lock_file, dry_run)
                 f = [segment_file, lock_file]
                 zombie_files += f
             else:
@@ -120,7 +122,7 @@ class Clean:
 
         return zombie_files
 
-    def __clean_zombie_ports(self):
+    def __clean_zombie_ports(self, dry_run):
         """
         Find & delete zombie ports in the default SHM dir.
 
@@ -145,9 +147,9 @@ class Clean:
                 port_segment_file = self.__shm_dir() / file[:-3]
                 port_mutex_file = self.__shm_dir() / self.__port_mutex_name(
                     file[:-3])
-                self.__remove_file(port_segment_file)
-                self.__remove_file(port_lock_file)
-                self.__remove_file(port_mutex_file)
+                self.__remove_file(port_segment_file, dry_run)
+                self.__remove_file(port_lock_file, dry_run)
+                self.__remove_file(port_mutex_file, dry_run)
                 zombie_files += [
                     port_lock_file, port_segment_file, port_mutex_file]
             else:
@@ -171,7 +173,7 @@ class Clean:
         else:
             return ''.join([port_file_name, '_mutex'])
 
-    def __clean_zombie_datasharing_segments(self):
+    def __clean_zombie_datasharing_segments(self, dry_run):
         """
         Find & delete datasharing segments in the default SHM dir.
 
@@ -188,12 +190,12 @@ class Clean:
         # Check is_file_locked for each lock file
         for file in segments_locks:
             file_name = self.__shm_dir() / file
-            self.__remove_file(file_name)
+            self.__remove_file(file_name, dry_run)
             zombie_files.append(file)
 
         return [file_name for file_name in zombie_files]
 
-    def __remove_file(self, file):
+    def __remove_file(self, file, dry_run):
         """
         Delete a file.
 
@@ -203,6 +205,10 @@ class Clean:
             The complete file_path
 
         """
+        if dry_run:
+            print(f'Would remove file: {file}')
+            return
+        
         try:
             os.remove(file)
         except OSError:
